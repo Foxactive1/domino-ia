@@ -1,6 +1,7 @@
 import unittest
 
 import server
+from online_game import can_play
 
 
 class ConfigurableRoomTests(unittest.TestCase):
@@ -61,7 +62,7 @@ class ConfigurableRoomTests(unittest.TestCase):
         for player in range(4):
             self.assertEqual(room['turn'], player)
             hand = room['hands'][player]
-            index = next((i for i, tile in enumerate(hand) if server.can_play(room, tile)), None)
+            index = next((i for i, tile in enumerate(hand) if can_play(room, tile)), None)
             action = 'play' if index is not None else 'pass'
             payload = {'roomCode': created['roomCode'], 'revision': room['revision'], 'action': action}
             if action == 'play':
