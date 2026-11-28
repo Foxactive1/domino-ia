@@ -11,7 +11,7 @@ function setup(){
  const {Game,Online,UI}=context.api;
  const events=[];
  Online.socket={connected:true,volatile:{timeout(){return {emit(event,payload,cb){events.push({event,payload});cb(null,{ok:true})}}}}};
- const state={roomCode:'ABC234',you:0,round:1,revision:3,hand:[[1,2],[5,5]],opponentCount:6,stockCount:14,board:[[1,3]],ends:[1,3],turn:0,result:null,scores:[0,0,0],history:[],rematch:[],players:[{name:'Dione',connected:true},{name:'Amigo',connected:true}]};
+ const state={roomCode:'ABC234',you:0,round:1,revision:3,maxPlayers:2,ready:true,hand:[[1,2],[5,5]],opponentCount:6,stockCount:14,board:[[1,3]],ends:[1,3],turn:0,result:null,scores:[0,0,0],history:[],rematch:[],players:[{name:'Dione',connected:true,handCount:2},{name:'Amigo',connected:true,handCount:6}]};
  return {Game,Online,UI,state,events,elements};
 }
 test('online render finds all HTML controls and displays server state',()=>{const {Online,Game,state,elements}=setup();Online.render(state);assert.equal(Game.maoJogador.length,2);assert.equal(Game.maoIA.length,6);assert.equal(elements.get('opponentName').textContent,'Amigo');assert.equal(elements.get('btnNovoJogo').disabled,true);assert.equal(Game.vezDoJogador,true)});

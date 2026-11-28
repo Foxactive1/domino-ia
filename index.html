@@ -47,7 +47,7 @@
 <div class="section-heading"><h2 id="onlineTitle">Jogar com um amigo</h2><span class="tag">ONLINE</span></div>
 <p class="panel-description">Crie uma sala ou entre pelo código. Cada jogador vê apenas as próprias peças.</p>
 <div id="onlineLobby" class="online-controls">
-<button id="btnCreateRoom" class="btn btn-primary" data-online-action>Criar sala</button>
+<label class="room-size-label" for="maxPlayersSelect">Jogadores</label><select id="maxPlayersSelect" class="room-size-select"><option value="2">2 jogadores</option><option value="3">3 jogadores</option><option value="4">4 jogadores</option></select><button id="btnCreateRoom" class="btn btn-primary" data-online-action>Criar sala</button>
 <form id="joinRoomForm" class="join-room"><label class="sr-only" for="roomCodeInput">Código da sala</label><input id="roomCodeInput" placeholder="Código da sala" maxlength="6" autocomplete="off" autocapitalize="characters" pattern="[A-Za-z2-9]{6}" required><button class="btn" data-online-action>Entrar</button></form>
 </div>
 <div id="onlineRoom" class="online-controls d-none"><span>Sala <strong id="roomCodeDisplay"></strong></span><button id="btnCopyInvite" class="btn" data-online-action>Copiar convite</button><button id="btnReconnectRoom" class="btn" data-online-action>Reconectar</button><button id="btnLeaveRoom" class="btn" data-online-action>Sair da sala</button></div>
@@ -81,6 +81,7 @@
 </div>
 <span class="opponent-backs" aria-hidden="true">▥ ▥ ▥</span>
 </div>
+<div id="onlinePlayers" class="online-players" aria-label="Jogadores da sala"></div>
 <div class="board-caption">
 <span id="indicadorTurno">Aguardando partida</span>
 <span>Extremidades <strong id="extremidadesInfo">— | —</strong>

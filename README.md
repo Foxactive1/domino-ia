@@ -122,3 +122,19 @@ python tests/network_smoke.py
 ```
 
 Validação de rede e testes automatizados concluídos. A revisão visual em navegador permanece pendente: o Chromium não pôde ser baixado neste ambiente. Antes de publicar, confira o convite em dois celulares, recuperação de conexão, controles de revanche e retorno ao modo IA.
+
+
+## Multiplayer configurável (2, 3 ou 4 jogadores)
+
+O modo online oferece salas individuais (cada participante joga por si), com capacidade definida pelo anfitrião no momento da criação. O padrão continua sendo **2 jogadores**, mantendo compatibilidade com convites e partidas existentes.
+
+- **2 jogadores:** 7 peças por pessoa e 14 na reserva.
+- **3 jogadores:** 7 peças por pessoa e 7 na reserva.
+- **4 jogadores:** 7 peças por pessoa e nenhuma peça na reserva.
+- O jogo só começa depois que todas as vagas forem preenchidas e os participantes estiverem conectados.
+- A ordem de turno percorre os participantes em sequência circular. A mesa mostra nomes, conexão, quantidade de peças e jogador da vez.
+- Em mesas sem reserva, a rodada bloqueada termina depois que todos passam consecutivamente; vence quem tiver menos pontos na mão. Empate de pontos gera empate na rodada.
+- A revanche exige confirmação de todos os participantes. O jogador inicial avança uma posição a cada rodada.
+- As mãos continuam privadas: cada participante recebe suas próprias peças e somente a contagem das mãos adversárias.
+
+A distribuição e a validação permanecem no servidor Flask-SocketIO. O modo local contra IA não utiliza o servidor e permanece inalterado.
