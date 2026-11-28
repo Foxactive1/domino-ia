@@ -1,4 +1,4 @@
-"""Servidor de salas. Uma instância/worker; estado privado mantido em memória."""
+"""Servidor de salas multiplayer; uma instância/worker mantém o estado em memória."""
 import os
 import secrets
 import threading
@@ -29,17 +29,17 @@ def cleanup():
 
 
 def identity(sid):
-    for room in rooms.values():
-        for i, player in enumerate(room['players']):
+    for index_room in rooms.values():
+        for index, player in enumerate(index_room['players']):
             if player['sid'] == sid:
-                return room, i
+                return index_room, index
     return None
 
 
 def broadcast(room):
-    for i, player in enumerate(room['players']):
+    for index, player in enumerate(room['players']):
         if player['connected']:
-            socketio.emit('room_state', state_for(room, i), to=player['sid'])
+            socketio.emit('room_state', state_for(room, index), to=player['sid'])
 
 
 def name(value):
@@ -96,17 +96,26 @@ def create(payload):
         raise InvalidMove('Saia da sala atual antes de criar outra.')
     if len(rooms) >= MAX_ROOMS:
         raise InvalidMove('Servidor cheio. Tente novamente mais tarde.')
+    requested = payload.get('maxPlayers', 2)
+    if type(requested) is not int or requested not in (2, 3, 4):
+        raise InvalidMove('Escolha uma sala para 2, 3 ou 4 jogadores.')
     while True:
         code = ''.join(secrets.choice('ABCDEFGHJKLMNPQRSTUVWXYZ23456789') for _ in range(6))
         if code not in rooms:
             break
-    p = player(payload)
-    room = {'code': code, 'players': [p], 'starter': 0, 'round': 1,
-            'scores': {0: 0, 1: 0, 'draws': 0}, 'updated': time.time()}
-    new_round(room)
+    first = player(payload)
+    room = {
+        'code': code, 'players': [first], 'max_players': requested,
+        'starter': 0, 'round': 1,
+        'scores': {**{i: 0 for i in range(requested)}, 'draws': 0},
+        'updated': time.time(), 'revision': 0, 'dealt': False,
+        'hands': [[] for _ in range(requested)], 'stock': [], 'board': [],
+        'ends': [None, None], 'turn': 0, 'result': None, 'history': [],
+        'rematch': [], 'consecutive_passes': 0
+    }
     rooms[code] = room
     broadcast(room)
-    return {'ok': True, 'roomCode': code, 'token': p['token']}
+    return {'ok': True, 'roomCode': code, 'token': first['token'], 'maxPlayers': requested}
 
 
 @socketio.on('join_game')
@@ -120,30 +129,36 @@ def join(payload):
     if existing and existing[0] is not room:
         raise InvalidMove('Saia da sala atual antes de entrar em outra.')
     token = payload.get('token')
-    match = next((p for p in room['players'] if isinstance(token, str) and token.isascii() and secrets.compare_digest(token, p['token'])), None)
+    match = next((item for item in room['players']
+                  if isinstance(token, str) and token.isascii()
+                  and secrets.compare_digest(token, item['token'])), None)
     if match:
         old_sid = match['sid']
         if old_sid and old_sid != request.sid:
             socketio.emit('session_replaced', {}, to=old_sid)
         match.update(sid=request.sid, connected=True)
-        p = match
+        selected = match
     elif existing:
-        p = room['players'][existing[1]]
-    elif len(room['players']) == 1:
-        p = player(payload)
-        room['players'].append(p)
+        selected = room['players'][existing[1]]
+    elif len(room['players']) < room['max_players']:
+        selected = player(payload)
+        room['players'].append(selected)
     else:
-        raise InvalidMove('Esta sala já possui dois jogadores.')
+        raise InvalidMove('Esta sala já está completa.')
+    if len(room['players']) == room['max_players'] and not room['dealt']:
+        new_round(room)
+        room['dealt'] = True
     room['updated'] = time.time()
     broadcast(room)
-    return {'ok': True, 'roomCode': code, 'token': p['token']}
+    return {'ok': True, 'roomCode': code, 'token': selected['token'],
+            'maxPlayers': room['max_players'], 'players': len(room['players'])}
 
 
 @socketio.on('play_move')
 @guarded
 def play(payload):
-    room, i = current(payload)
-    move(room, i, payload)
+    room, index = current(payload)
+    move(room, index, payload)
     room['updated'] = time.time()
     broadcast(room)
     return {'ok': True}
@@ -152,17 +167,18 @@ def play(payload):
 @socketio.on('new_round')
 @guarded
 def rematch(payload):
-    room, i = current(payload)
+    room, index = current(payload)
     if room['result'] is None:
         raise InvalidMove('Termine a rodada atual antes da revanche.')
-    if len(room['players']) != 2 or not all(p['connected'] for p in room['players']):
-        raise InvalidMove('Aguarde a reconexão do adversário.')
-    if i not in room['rematch']:
-        room['rematch'].append(i)
-    if len(room['rematch']) == 2:
-        room['starter'] = 1 - room['starter']
+    if len(room['players']) != room['max_players'] or not all(p['connected'] for p in room['players']):
+        raise InvalidMove('Aguarde todos os jogadores reconectarem.')
+    if index not in room['rematch']:
+        room['rematch'].append(index)
+    if len(room['rematch']) == room['max_players']:
+        room['starter'] = (room['starter'] + 1) % room['max_players']
         room['round'] += 1
         new_round(room)
+        room['dealt'] = True
     room['updated'] = time.time()
     broadcast(room)
     return {'ok': True}
@@ -174,9 +190,9 @@ def leave(payload):
     found = identity(request.sid)
     if found:
         room, _ = found
-        for p in room['players']:
-            if p['sid']:
-                socketio.emit('room_closed', {'message': 'Um jogador saiu. A sala foi encerrada.'}, to=p['sid'])
+        for item in room['players']:
+            if item['sid']:
+                socketio.emit('room_closed', {'message': 'Um jogador saiu. A sala foi encerrada.'}, to=item['sid'])
         del rooms[room['code']]
     return {'ok': True}
 
@@ -186,8 +202,8 @@ def disconnected(reason=None):
     with lock:
         found = identity(request.sid)
         if found:
-            room, i = found
-            room['players'][i].update(sid=None, connected=False)
+            room, index = found
+            room['players'][index].update(sid=None, connected=False)
             room['updated'] = time.time()
             broadcast(room)
 

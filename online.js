@@ -85,7 +85,8 @@ const Online = {
     const code = document.getElementById('roomCodeInput').value.trim().toUpperCase();
     if (!create && !/^[A-Z2-9]{6}$/.test(code)) throw new Error('Informe o código de seis caracteres da sala.');
     await this.connect();
-    const response = await this.ack(create ? 'create_game' : 'join_game', { name: Conta.nome, roomCode: code });
+    const maxPlayers = Number(document.getElementById('maxPlayersSelect').value || 2);
+    const response = await this.ack(create ? 'create_game' : 'join_game', { name: Conta.nome, roomCode: code, ...(create ? {maxPlayers} : {}) });
     this.save({roomCode: response.roomCode, token: response.token});
     document.getElementById('roomCodeInput').value = response.roomCode;
   },
@@ -105,39 +106,55 @@ const Online = {
   render(state) {
     clearTimeout(Game.timerIA);
     this.state = state; this.active = true;
-    const ready = state.players.length === 2 && state.players.every(p => p.connected) && this.socket?.connected;
-    const rival = state.players[1 - state.you];
-    Game.maoJogador = state.hand.map(t => [...t]);
+    const ready = Boolean(state.ready && this.socket?.connected);
+    const rivals = state.players.filter((player, index) => index !== state.you);
+    Game.maoJogador = state.hand.map(tile => [...tile]);
     Game.maoIA = Array.from({length: state.opponentCount}, () => [0,0]);
     Game.estoque = Array.from({length: state.stockCount}, () => [0,0]);
-    Game.tabuleiro = state.board.map(t => [...t]); Game.extremidades = [...state.ends];
+    Game.tabuleiro = state.board.map(tile => [...tile]); Game.extremidades = [...state.ends];
     Game.vezDoJogador = state.turn === state.you;
     Game.jogoAtivo = ready && state.result === null;
     Game.pecaSelecionada = null; Game.indexSelecionado = null;
     UI.esconderBotoesAcao(); UI.renderizarTabuleiro(); UI.renderizarMao(); UI.atualizarInfo();
     if (Game.jogoAtivo) UI.mostrarBotoesAcao();
-    document.getElementById('opponentName').textContent = rival?.name || 'Aguardando adversário';
-    document.getElementById('sessionLabel').textContent = `Online · Sala ${state.roomCode} · Rodada ${state.round}`;
+    document.getElementById('opponentName').textContent = rivals.map(player => player.name).join(', ') || 'Aguardando jogadores';
+    document.getElementById('contadorIA').textContent = String(state.opponentCount);
+    const roster = document.getElementById('onlinePlayers');
+    roster.textContent = '';
+    state.players.forEach((player, index) => {
+      const item = document.createElement('span');
+      item.className = 'online-player' + (index === state.turn && ready && state.result === null ? ' is-turn' : '');
+      item.textContent = (index === state.you ? 'Você · ' : '') + player.name + ' · ' +
+        (player.connected ? player.handCount + ' peças' : 'reconectando') +
+        (index === state.turn && ready && state.result === null ? ' · jogando' : '');
+      roster.appendChild(item);
+    });
+    document.getElementById('sessionLabel').textContent = `Online · Sala ${state.roomCode} · ${state.maxPlayers} jogadores · Rodada ${state.round}`;
     document.getElementById('dificuldade').disabled = true;
     document.getElementById('btnNovoJogo').textContent = '↻ Pedir revanche';
     document.getElementById('btnNovoJogo').disabled = !ready || state.result === null || state.rematch.includes(state.you);
     document.getElementById('btnResetPlacar').disabled = true;
     document.getElementById('placarJogador').textContent = state.scores[state.you];
-    document.getElementById('placarIA').textContent = state.scores[1-state.you];
-    document.getElementById('placarEmpate').textContent = state.scores[2];
-    document.getElementById('totalPartidas').textContent = state.scores.reduce((sum,n) => sum+n,0);
+    document.getElementById('placarIA').textContent = state.scores.slice(0, state.maxPlayers).reduce((sum, score, index) => sum + (index === state.you ? 0 : score), 0);
+    document.getElementById('placarEmpate').textContent = state.scores[state.maxPlayers];
+    document.getElementById('totalPartidas').textContent = state.scores.reduce((sum, score) => sum + score, 0);
     document.getElementById('historicoJogo').textContent = state.history.join(' → ') || 'Compartilhe o convite para começar.';
     document.getElementById('dicaSelecao').textContent = Game.jogoAtivo && Game.vezDoJogador ? 'Selecione uma peça para jogar' : '';
     document.getElementById('onlineLobby').classList.add('d-none');
     document.getElementById('onlineRoom').classList.remove('d-none');
     document.getElementById('roomCodeDisplay').textContent = state.roomCode;
-    let message = !rival ? 'Sala criada. Compartilhe o código ou o link e aguarde seu amigo.' :
-      !ready ? 'Partida pausada. Aguardando reconexão.' : Game.vezDoJogador ? 'Sua vez. Escolha uma peça.' : `Vez de ${rival.name}.`;
+    let message = !ready
+      ? `Aguardando jogadores: ${state.players.length} de ${state.maxPlayers} conectados à sala.`
+      : Game.vezDoJogador ? 'Sua vez. Escolha uma peça.' : `Vez de ${state.players[state.turn].name}.`;
     if (state.result !== null) {
-      message = state.result.winner === null ? 'Rodada empatada.' : state.result.winner === state.you ? 'Você venceu a rodada!' : `${rival?.name || 'Adversário'} venceu a rodada.`;
-      if (state.rematch.length) message += state.rematch.includes(state.you) ? ' Aguardando o adversário aceitar a revanche.' : ' O adversário pediu revanche. Toque em Pedir revanche para aceitar.';
+      const winner = state.result.winner;
+      message = winner === null ? 'Rodada empatada.' : winner === state.you
+        ? 'Você venceu a rodada!' : `${state.players[winner].name} venceu a rodada.`;
+      if (state.rematch.length) message += state.rematch.includes(state.you)
+        ? ` Aguardando os demais jogadores (${state.rematch.length}/${state.maxPlayers}).`
+        : ' Há uma revanche pendente. Toque em Pedir revanche para aceitar.';
     }
-    document.getElementById('indicadorTurno').textContent = state.result !== null ? 'Rodada encerrada' : !ready ? 'Aguardando' : Game.vezDoJogador ? 'Sua vez' : 'Vez do adversário';
+    document.getElementById('indicadorTurno').textContent = state.result !== null ? 'Rodada encerrada' : !ready ? 'Aguardando jogadores' : Game.vezDoJogador ? 'Sua vez' : `Vez de ${state.players[state.turn].name}`;
     this.message(message);
   },
   reset() {

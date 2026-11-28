@@ -1028,3 +1028,16 @@ button:disabled, select:disabled { opacity: .5; }
 
 /* A fila da mesa rola na horizontal: precisa ser alcançável pelo teclado. */
 #tabuleiro:focus-visible { outline: 3px solid var(--gold); outline-offset: -3px; }
+
+
+/* Multiplayer 2–4 jogadores */
+.room-size-label { color: var(--muted); font-size: 12px; align-self: center; }
+.room-size-select { min-width: 132px; }
+.online-players { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 26px 16px; }
+.online-player { display: inline-flex; align-items: center; border: 1px solid #b8d7a533; background: #10291d88; color: #d6e3d0; border-radius: 999px; padding: 6px 11px; font-size: 11px; }
+.online-player.is-turn { border-color: var(--gold); color: #f3d99d; box-shadow: 0 0 0 1px #dabd8033; }
+@media (max-width: 640px) {
+  .room-size-label { width: 100%; }
+  .room-size-select { flex: 1; }
+  .online-players { padding: 0 16px 14px; }
+}
