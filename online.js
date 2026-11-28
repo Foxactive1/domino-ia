@@ -106,7 +106,7 @@ const Online = {
   render(state) {
     clearTimeout(Game.timerIA);
     this.state = state; this.active = true;
-    const ready = Boolean(state.ready && this.socket?.connected);
+    const ready = Boolean(state.ready !== false && state.players.length === state.maxPlayers && state.players.every(player => player.connected) && this.socket?.connected);
     const rivals = state.players.filter((player, index) => index !== state.you);
     Game.maoJogador = state.hand.map(tile => [...tile]);
     Game.maoIA = Array.from({length: state.opponentCount}, () => [0,0]);

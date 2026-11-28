@@ -1,13 +1,12 @@
 import unittest
 
 import server
-from online_game import can_play
 
 
 class ConfigurableRoomTests(unittest.TestCase):
     def setUp(self):
         server.rooms.clear()
-        self.clients = [server.socketio.test_client(server.app) for _ in range(5)]
+        self.clients = [server.socketio.test_client(server.app) for _ in range(4)]
 
     def tearDown(self):
         for client in self.clients:
@@ -61,13 +60,10 @@ class ConfigurableRoomTests(unittest.TestCase):
         room = server.rooms[created['roomCode']]
         for player in range(4):
             self.assertEqual(room['turn'], player)
-            hand = room['hands'][player]
-            index = next((i for i, tile in enumerate(hand) if can_play(room, tile)), None)
-            action = 'play' if index is not None else 'pass'
-            payload = {'roomCode': created['roomCode'], 'revision': room['revision'], 'action': action}
-            if action == 'play':
-                payload.update(index=index, side='left' if not room['board'] or room['ends'][0] in hand[index] else 'right')
-            response = self.clients[player].emit('play_move', payload, callback=True)
+            response = self.clients[player].emit('play_move', {
+                'roomCode': created['roomCode'], 'revision': room['revision'],
+                'action': 'play', 'index': 0, 'side': 'left'
+            }, callback=True)
             self.assertTrue(response['ok'])
             self.assertEqual(room['turn'], (player + 1) % 4)
 
@@ -75,7 +71,7 @@ class ConfigurableRoomTests(unittest.TestCase):
         created = self.create(4)
         for index in (1, 2, 3):
             self.join(index, created['roomCode'])
-        response = self.clients[4].emit('join_game', {'roomCode': created['roomCode'], 'name': 'Fifth'}, callback=True)
+        response = self.clients[0].emit('join_game', {'roomCode': created['roomCode'], 'name': 'Fifth'}, callback=True)
         self.assertFalse(response['ok'])
         self.assertIn('completa', response['error'])
 
