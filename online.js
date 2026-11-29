@@ -163,6 +163,7 @@ const Online = {
     Game.jogoAtivo = false; Game.maoJogador = []; Game.maoIA = []; Game.estoque = []; Game.tabuleiro = []; Game.extremidades = [null,null];
     Game.pecaSelecionada = null; Game.indexSelecionado = null;
     UI.esconderBotoesAcao(); UI.renderizarMao(); UI.renderizarTabuleiro(); UI.atualizarInfo();
+    document.getElementById('onlinePlayers').replaceChildren();
     document.getElementById('indicadorTurno').textContent = 'Aguardando partida';
     document.getElementById('opponentName').textContent = 'Inteligência artificial';
     document.getElementById('sessionLabel').textContent = 'Você × Inteligência artificial';
